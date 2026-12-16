@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Intent
+import android.net.IpPrefix
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
@@ -12,6 +13,7 @@ import hev.htproxy.TProxyService
 import java.io.EOFException
 import java.io.File
 import java.io.InputStream
+import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
 import kotlin.concurrent.thread
@@ -241,7 +243,9 @@ class RakhshVpnService : VpnService() {
         )
         prefixes.forEach { prefix ->
             try {
-                builder.excludeRoute(android.net.IpPrefix(prefix))
+                val address = prefix.substringBefore('/')
+                val length = prefix.substringAfter('/').toInt()
+                builder.excludeRoute(IpPrefix(InetAddress.getByName(address), length))
             } catch (_: Exception) {
             }
         }
