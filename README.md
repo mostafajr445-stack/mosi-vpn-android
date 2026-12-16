@@ -13,8 +13,11 @@ apps ──► VpnService.tun fd ──► hev-socks5-tunnel (tun2socks / lwip)
 
 - One-tap connect/disconnect from a dark, phone-sized UI, with a system notification
   (and a Disconnect action) while the VPN runs.
-- **Live ping**: a TCP handshake is performed through the local SOCKS proxy every few seconds,
-  so the number on screen is the real tunnel round-trip time, not just ping to the server.
+- **Live ping**: a SOCKS5 CONNECT plus a real HTTP request is sent through the tunnel every few
+  seconds, and the first response byte is timed, so the number on screen is the tunnel's
+  round-trip time. (The SOCKS CONNECT reply itself is local and would always show 0 ms.)
+- **Server card**: shows the exit `IP:port` and role/carrier; tap **Edit** to see or change the
+  full TOML, **Done** to collapse it again.
 - **Editable DNS**: any numeric resolvers, comma-separated; queries go through the tunnel.
 - **MTU setting** (1280–9000, default 1500).
 - **IPv6 is opt-in** and off by default. A v4-only exit hangs IPv6-first apps (Google,
@@ -126,8 +129,8 @@ gh repo create rakhsh-android --public --source=. --push
 4. To also create a GitHub **Release** with the APK attached:
 
 ```bash
-git tag v0.2.0
-git push origin v0.2.0
+git tag v0.2.1
+git push origin v0.2.1
 ```
 
 The workflow uses the repo's own `GITHUB_TOKEN` (`permissions: contents: write`) — no personal
@@ -153,7 +156,7 @@ CI runner and cannot be updated in place. From `v0.2.0` onward updates install o
 
 - **Connected but some sites fail** (especially Google/Speedtest/YouTube):
   keep **Route IPv6** off; the exit has no IPv6. If large transfers stall, try MTU `1400`.
-- **Ping shows “—”**: the TCP probe through the tunnel failed. Check the exit:
+- **Ping shows “—”**: the HTTP probe through the tunnel failed. Check the exit:
   `rakhsh status -c /etc/rakhsh/exit.toml` should show lanes up; look for handshake/lane errors
   in `journalctl -u rakhsh -n 100 --no-pager`.
 - **Per-app list is empty**: only apps with a launcher icon are listed (Android package
