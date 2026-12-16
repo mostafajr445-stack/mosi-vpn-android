@@ -25,7 +25,22 @@ android {
         }
     }
 
+    signingConfigs {
+        // Stable debug key, committed on purpose so successive CI builds can
+        // update each other. Never use this key for a production release.
+        create("stableDebug") {
+            storeFile = rootProject.file("keystore/rakhsh-debug.p12")
+            storeType = "PKCS12"
+            storePassword = "android"
+            keyAlias = "rakhsh"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("stableDebug")
+        }
         release {
             isMinifyEnabled = false
         }
