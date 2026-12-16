@@ -1,6 +1,6 @@
 # Rakhsh VPN (Android)
 
-An Android VPN client for [Rakhsh](https://github.com/CluvexStudio/rakhsh) — the phone is the
+An Android client for [Rakhsh](https://github.com/CluvexStudio/rakhsh) — the phone is the
 **entry** node and connects to your **exit** server over Rakhsh's tunnel (shabdiz / carriers).
 
 ```
@@ -9,11 +9,27 @@ apps ──► VpnService.tun fd ──► hev-socks5-tunnel (tun2socks / lwip)
      ──► rakhsh entry (lanes, shabdiz, Noise/AES) ──► exit server ──► internet
 ```
 
+## Features
+
+- One-tap connect/disconnect from a dark, phone-sized UI, with a system notification
+  (and a Disconnect action) while the VPN runs.
+- **Live ping**: a TCP handshake is performed through the local SOCKS proxy every few seconds,
+  so the number on screen is the real tunnel round-trip time, not just ping to the server.
+- **Editable DNS**: any numeric resolvers, comma-separated; queries go through the tunnel.
+- **MTU setting** (1280–9000, default 1500).
+- **IPv6 is opt-in** and off by default. A v4-only exit hangs IPv6-first apps (Google,
+  Speedtest, Chrome/QUIC), which is the usual reason "the VPN connects but some sites don't
+  load". Turn it on only if the exit really has working IPv6.
+- **Per-app proxy**: all apps, only selected apps, or all apps except selected ones.
+- **Bypass local network** (Android 13+): LAN, printers and casting stay outside the VPN.
+- Paste the TOML config, import it as a file, or paste from the clipboard.
+- Adaptive launcher icon + notification icon.
+
 ## What is in here
 
 | Path | What |
 |---|---|
-| `app/` | Kotlin Android app (`MainActivity`, `RakhshVpnService`, JNI bridges) |
+| `app/` | Kotlin Android app (`MainActivity`, `RakhshVpnService`, `Prefs`, JNI bridges) |
 | `app/src/main/cpp/hev-socks5-tunnel/` | vendored [hev-socks5-tunnel](https://github.com/heiher/hev-socks5-tunnel) (MIT) + its lwip/yaml submodules |
 | `rust/rakhsh/` | vendored Rakhsh source, with one small patch: `cli::run_config_path()` added to `src/cli.rs` so the entry can run embedded (no clap/argv) |
 | `rust/shabdiz/` | vendored shabdiz (dependency of rakhsh) |
@@ -23,22 +39,25 @@ apps ──► VpnService.tun fd ──► hev-socks5-tunnel (tun2socks / lwip)
 All original Rakhsh/shabdiz code is AGPL-3.0-only; this repo is therefore AGPL-3.0-only too
 (see `LICENSE`).
 
-## What you need on the server side
+## Server side
 
-An **exit** node built exactly as the Rakhsh README says (e.g. `bash install.sh --join rakhsh://...`).
-Then the app needs the **entry** config that matches that exit: the pair `rakhsh init` prints.
-The app expects the entry config to have a mixed inbound on loopback port 1080, e.g.:
+The exit is a normal Rakhsh exit (install script, systemd, open `wss` port). `rakhsh init`
+prints both halves; keep the entry half private. The app needs an **entry** config with a
+mixed inbound on loopback port 1080. Rakhsh 0.2.0 format, with placeholders:
 
 ```toml
 role = "entry"
+token = "<shared token>"
+static_secret = "<entry private key>"
+peer_public = "<exit public key>"
 carrier = "wss"
-sni = "www.example.com"
+sni = "www.cloudflare.com"
+ws_path = "/<random path>"
+ws_credential = "<random credential>"
+dial = "entry"
+resume = true
+tunnel_connect = "<exit ip>:443"
 lanes = 4
-
-[[peer]]
-name = "de"
-public = "<exit public key>"
-connect = "<exit public ip>:7000"
 
 [[inbound]]
 tag = "proxy"
@@ -61,25 +80,45 @@ type = "block"
 final = "tunnel"
 ```
 
-(Use your real token/PSK/keys/addresses from `rakhsh init`; make sure the `[[inbound]]` has
-`listen = "127.0.0.1:1080"` and `type = "mixed"`, and avoid `rule_file` paths like
-`/etc/rakhsh/iran.txt` that do not exist on the phone.)
+- The token and keys must match the exit's `exit.toml` byte for byte.
+- `tunnel_connect` is the exit's public address and the port the exit listens on.
+- Keep `listen = "127.0.0.1:1080"`; the app probes exactly this socket.
+- Avoid `rule_file` paths such as `/etc/rakhsh/iran.txt` — they do not exist on the phone.
+- Portable carriers on Android: `tcp`, `tls`, `ws`/`wss`, `quic*`, `kcp`, `udp`. Raw-packet
+  carriers (`faketcp`, `l2tcp`, `icmp`, `spoof`) need Linux and are unavailable in the app.
 
-Portable carriers on Android: `tcp`, `tls`, `ws`/`wss`, `quic*`, `kcp`, `udp`. Raw-packet
-carriers (`faketcp`, `l2tcp`, `icmp`, `spoof`) need Linux and are not available in the app.
+On the exit, verify with:
+
+```bash
+rakhsh check -c /etc/rakhsh/exit.toml
+systemctl status rakhsh
+rakhsh status -c /etc/rakhsh/exit.toml
+journalctl -u rakhsh -f
+```
+
+## Settings
+
+All settings are saved when you press **Connect** and apply on the next connection.
+
+| Setting | Default | Notes |
+|---|---|---|
+| DNS servers | `1.1.1.1, 8.8.8.8` | numeric IPv4/IPv6, comma-separated |
+| MTU | `1500` | lower to `1400` if large downloads stall |
+| Route IPv6 | **off** | enable only if the exit has IPv6; otherwise Google/Speedtest may hang |
+| Bypass local network | off | Android 13+ only |
+| Per-app proxy | all apps | only selected / all except selected |
 
 ## Build in GitHub (automatic)
 
-1. Create an empty repo named `rakhsh-android` on your GitHub account (no README needed).
-2. Push this directory to it (from a machine where you are logged in with `gh` or git):
+1. Create an empty repo named `rakhsh-android` on GitHub.
+2. Push this directory to it:
 
 ```bash
 cd rakhsh-android
 git init -b main
 git add -A
-git commit -m "Rakhsh VPN Android MVP"
+git commit -m "Rakhsh VPN Android"
 gh repo create rakhsh-android --public --source=. --push
-# or: git remote add origin https://github.com/<you>/rakhsh-android.git && git push -u origin main
 ```
 
 3. Pushing to `main` builds the APK and stores it as a workflow artifact
@@ -87,8 +126,8 @@ gh repo create rakhsh-android --public --source=. --push
 4. To also create a GitHub **Release** with the APK attached:
 
 ```bash
-git tag v0.1.0
-git push origin v0.1.0
+git tag v0.2.0
+git push origin v0.2.0
 ```
 
 The workflow uses the repo's own `GITHUB_TOKEN` (`permissions: contents: write`) — no personal
@@ -98,18 +137,29 @@ token or account login is needed anywhere.
 
 Download `rakhsh-vpn-<tag>.apk` from the Release (or the Actions artifact), sideload it, allow
 "install unknown apps", open **Rakhsh VPN**, paste/import the entry config, press **Connect** and
-accept the Android VPN permission dialog.
+accept the Android VPN permission dialog. Allow notifications if asked, otherwise the ongoing
+VPN notification is hidden on Android 13+.
 
 The APK is built with the Android debug key (installable, but not Play-Store ready). To sign
 with your own release key later, configure `signingConfigs` + repository secrets.
 
-## Limitations of this MVP
+## Troubleshooting
 
-- Untested on real devices in this environment — expect one or two fix-up commits.
-- One tunnel/config at a time; no subscription links, no QR, no per-app split tunneling UI.
-- DNS is sent to 1.1.1.1 / 2606:4700:4700::1111 through the tunnel (UDP ASSOCIATE via rakhsh's
-  mixed inbound).
-- IPv4 + IPv6 are both routed into the VPN to avoid IPv6 leaks.
+- **Connected but some sites fail** (especially Google/Speedtest/YouTube):
+  keep **Route IPv6** off; the exit has no IPv6. If large transfers stall, try MTU `1400`.
+- **Ping shows “—”**: the TCP probe through the tunnel failed. Check the exit:
+  `rakhsh status -c /etc/rakhsh/exit.toml` should show lanes up; look for handshake/lane errors
+  in `journalctl -u rakhsh -n 100 --no-pager`.
+- **Per-app list is empty**: only apps with a launcher icon are listed (Android package
+  visibility). System services without a launcher are intentionally not shown.
+- If the app shows `Error: rakhsh did not open 127.0.0.1:1080`, the pasted config is missing
+  the `[[inbound]]` block above or uses another port.
+
+## Limitations
+
+- One tunnel/config at a time; no subscription links/QR, no multiple profiles.
+- IPv6 depends entirely on the exit server; disabled by default.
+- Bypass-local-network needs Android 13+ (VpnService route exclusion).
 - Debug-signed APK; the GitHub Release is created only for `v*` tags.
 - `hev-socks5-tunnel` owns the tun fd's I/O; the service owns the fd itself and closes it after
   stopping hev (hev does not close caller-provided fds).
