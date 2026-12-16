@@ -13,6 +13,10 @@ mod engine;
 mod entry;
 mod exit;
 mod fleet;
+#[cfg(not(target_os = "android"))]
+mod l3;
+#[cfg(target_os = "android")]
+#[path = "l3_stub.rs"]
 mod l3;
 mod limits;
 mod links;
