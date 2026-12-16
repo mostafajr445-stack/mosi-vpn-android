@@ -41,7 +41,12 @@ class MainActivity : Activity() {
     private lateinit var connectButton: Button
     private lateinit var splitLabel: TextView
     private lateinit var ipv6Switch: Switch
+    private lateinit var serverName: TextView
+    private lateinit var serverMeta: TextView
+    private lateinit var configContainer: LinearLayout
+    private lateinit var editConfigButton: Button
     private var bypassSwitch: Switch? = null
+    private var configExpanded = false
 
     private val handler = Handler(Looper.getMainLooper())
     private val configFile get() = File(filesDir, "entry.toml")
@@ -79,10 +84,10 @@ class MainActivity : Activity() {
         root.addView(buildHeader())
         root.addView(buildStatusCard(), lp(top = 18))
         root.addView(buildSettingsCard(), lp(top = 14))
-        root.addView(buildConfigCard(), lp(top = 14))
+        root.addView(buildServerCard(), lp(top = 14))
         root.addView(
             TextView(this).apply {
-                text = "Settings apply on the next connect.\nRakhsh VPN 0.2.0"
+                text = "Settings apply on the next connect.\nRakhsh VPN 0.2.1"
                 textSize = 11.5f
                 setTextColor(cMuted)
                 gravity = Gravity.CENTER
@@ -283,9 +288,40 @@ class MainActivity : Activity() {
         return card
     }
 
-    private fun buildConfigCard(): View {
+    private fun buildServerCard(): View {
         val card = card()
-        card.addView(section("ENTRY CONFIG (TOML)"))
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        header.addView(
+            section("SERVER"),
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        )
+        editConfigButton = smallButton("Edit") { setConfigExpanded(!configExpanded) }
+        header.addView(editConfigButton)
+        card.addView(header)
+
+        serverName = TextView(this).apply {
+            text = "No config yet"
+            textSize = 18f
+            setTextColor(cText)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setPadding(0, dp(3), 0, 0)
+        }
+        serverMeta = TextView(this).apply {
+            text = "Tap Edit to paste the Rakhsh entry config."
+            textSize = 11.5f
+            setTextColor(cMuted)
+            setPadding(0, dp(4), 0, 0)
+        }
+        card.addView(serverName)
+        card.addView(serverMeta)
+
+        configContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
         configEdit = EditText(this).apply {
             hint = "Paste the entry config here"
             inputType = InputType.TYPE_CLASS_TEXT or
@@ -302,7 +338,7 @@ class MainActivity : Activity() {
             setPadding(dp(12), dp(10), dp(12), dp(10))
             if (configFile.exists()) setText(configFile.readText())
         }
-        card.addView(configEdit, lp(top = 4))
+        configContainer.addView(configEdit, lp(top = 10))
 
         val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val importBtn = smallButton("Import file") { importConfig() }
@@ -315,9 +351,46 @@ class MainActivity : Activity() {
             pasteBtn,
             LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginStart = dp(5) }
         )
-        card.addView(buttons, lp(top = 10))
-        card.addView(hintText("Must contain a mixed inbound on 127.0.0.1:1080."))
+        configContainer.addView(buttons, lp(top = 10))
+        configContainer.addView(hintText("Must contain a mixed inbound on 127.0.0.1:1080."))
+        card.addView(configContainer, lp(top = 4))
+
+        refreshServerSummary()
+        setConfigExpanded(configEdit.text.isBlank())
         return card
+    }
+
+    private fun setConfigExpanded(expanded: Boolean) {
+        configExpanded = expanded
+        configContainer.visibility = if (expanded) View.VISIBLE else View.GONE
+        editConfigButton.text = if (expanded) "Done" else "Edit"
+        if (!expanded) refreshServerSummary()
+    }
+
+    private fun refreshServerSummary() {
+        val text = if (::configEdit.isInitialized) configEdit.text.toString() else ""
+        if (text.isBlank()) {
+            serverName.text = "No config yet"
+            serverMeta.text = "Tap Edit to paste the Rakhsh entry config."
+            return
+        }
+        val tunnel = Regex("""(?m)^\s*tunnel_connect\s*=\s*["']([^"']+)["']""")
+            .find(text)?.groupValues?.get(1)
+        val peer = Regex("""(?m)^\s*connect\s*=\s*["']([^"']+)["']""")
+            .find(text)?.groupValues?.get(1)
+        val address = tunnel ?: peer
+        if (address.isNullOrBlank()) {
+            serverName.text = "Config loaded"
+            serverMeta.text = "Tap Edit to inspect the TOML."
+            return
+        }
+        val role = Regex("""(?m)^\s*role\s*=\s*["']([^"']+)["']""")
+            .find(text)?.groupValues?.get(1)
+        val carrier = Regex("""(?m)^\s*carrier\s*=\s*["']([^"']+)["']""")
+            .find(text)?.groupValues?.get(1)
+        val meta = listOfNotNull(role, carrier).joinToString(" · ")
+        serverName.text = address
+        serverMeta.text = meta.ifEmpty { "Rakhsh entry" }
     }
 
     private fun card(): LinearLayout = LinearLayout(this).apply {
@@ -496,6 +569,7 @@ class MainActivity : Activity() {
         }
         Prefs.save(this, settings)
         configFile.writeText(text + "\n")
+        if (configExpanded) setConfigExpanded(false)
 
         val prep = VpnService.prepare(this)
         if (prep != null) {

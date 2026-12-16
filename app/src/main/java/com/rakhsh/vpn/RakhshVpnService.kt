@@ -305,26 +305,27 @@ class RakhshVpnService : VpnService() {
 
     private fun measurePing(): Int? {
         val targets = listOf(
-            byteArrayOf(1, 1, 1, 1) to 443,
-            byteArrayOf(8, 8, 8, 8) to 443
+            Triple(byteArrayOf(1, 1, 1, 1), 80, "one.one.one.one"),
+            Triple(byteArrayOf(8, 8, 8, 8), 80, "dns.google")
         )
-        for ((ip, port) in targets) {
+        for ((ip, port, host) in targets) {
             if (pingStop) return null
-            val rtt = measureSocksConnect(ip, port)
+            val rtt = measureSocksRequest(ip, port, host)
             if (rtt != null) return rtt
         }
         return null
     }
 
     /**
-     * TCP handshake through the local SOCKS5 proxy. This exercises the same
-     * path as user traffic (rakhsh entry -> exit -> target), so the value is
-     * the tunnel's real round-trip time, not just ping to the server.
+     * SOCKS5 CONNECT to a real host plus an HTTP HEAD request through the
+     * tunnel. The CONNECT reply is produced by the local entry and comes back
+     * in ~0 ms, so it is useless as a latency value; the first byte of the
+     * HTTP response has actually travelled entry -> exit -> target and back.
      */
-    private fun measureSocksConnect(ip: ByteArray, port: Int): Int? {
+    private fun measureSocksRequest(ip: ByteArray, port: Int, host: String): Int? {
         return try {
             Socket().use { socket ->
-                socket.soTimeout = 2500
+                socket.soTimeout = 3000
                 socket.tcpNoDelay = true
                 socket.connect(InetSocketAddress("127.0.0.1", SOCKS_PORT), 1500)
                 val out = socket.getOutputStream()
@@ -346,7 +347,6 @@ class RakhshVpnService : VpnService() {
                 ip.copyInto(request, 4)
                 request[4 + ip.size] = (port shr 8).toByte()
                 request[5 + ip.size] = port.toByte()
-                val started = System.nanoTime()
                 out.write(request)
                 out.flush()
 
@@ -366,6 +366,17 @@ class RakhshVpnService : VpnService() {
                     else -> return null
                 }
                 readFully(input, ByteArray(addressLength + 2))
+
+                val http = (
+                    "HEAD / HTTP/1.1\r\n" +
+                        "Host: $host\r\n" +
+                        "User-Agent: RakhshPing\r\n" +
+                        "Connection: close\r\n\r\n"
+                    ).toByteArray(Charsets.US_ASCII)
+                val started = System.nanoTime()
+                out.write(http)
+                out.flush()
+                if (input.read() < 0) return null
                 ((System.nanoTime() - started) / 1_000_000L).toInt()
             }
         } catch (_: Exception) {
