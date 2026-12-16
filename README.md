@@ -140,8 +140,14 @@ Download `rakhsh-vpn-<tag>.apk` from the Release (or the Actions artifact), side
 accept the Android VPN permission dialog. Allow notifications if asked, otherwise the ongoing
 VPN notification is hidden on Android 13+.
 
-The APK is built with the Android debug key (installable, but not Play-Store ready). To sign
-with your own release key later, configure `signingConfigs` + repository secrets.
+The APK is built with the debug key in `keystore/rakhsh-debug.p12` (password `android`, alias
+`rakhsh`). The key is committed on purpose so every CI build has the **same signature** and
+`v0.2.0`+ can be installed over the previous release without uninstalling. It is a debug key:
+replace it with your own release keystore before distributing the app to anyone else, since
+anyone with this file can sign an "update" for the same package.
+
+If you installed `v0.1.0`, uninstall it once — that build used a throwaway key generated on the
+CI runner and cannot be updated in place. From `v0.2.0` onward updates install over the top.
 
 ## Troubleshooting
 
