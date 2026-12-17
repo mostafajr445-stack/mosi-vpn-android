@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "rakhsh-android"
+rootProject.name = "mosi-vpn-android"
 include(":app")
