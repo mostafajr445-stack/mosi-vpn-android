@@ -1,4 +1,4 @@
-package com.rakhsh.vpn
+package com.mosi.vpn
 
 import android.Manifest
 import android.app.Activity
@@ -87,7 +87,7 @@ class MainActivity : Activity() {
         root.addView(buildServerCard(), lp(top = 14))
         root.addView(
             TextView(this).apply {
-                text = "Settings apply on the next connect.\nRakhsh VPN 0.2.1"
+                text = "Settings apply on the next connect.\nMosi VPN 0.3.0"
                 textSize = 11.5f
                 setTextColor(cMuted)
                 gravity = Gravity.CENTER
@@ -131,7 +131,7 @@ class MainActivity : Activity() {
         }
         titles.addView(
             TextView(this).apply {
-                text = "Rakhsh VPN"
+                text = "Mosi VPN"
                 textSize = 22f
                 setTextColor(cText)
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
@@ -310,7 +310,7 @@ class MainActivity : Activity() {
             setPadding(0, dp(3), 0, 0)
         }
         serverMeta = TextView(this).apply {
-            text = "Tap Edit to paste the Rakhsh entry config."
+            text = "Tap Edit to paste the entry config."
             textSize = 11.5f
             setTextColor(cMuted)
             setPadding(0, dp(4), 0, 0)
@@ -371,7 +371,7 @@ class MainActivity : Activity() {
         val text = if (::configEdit.isInitialized) configEdit.text.toString() else ""
         if (text.isBlank()) {
             serverName.text = "No config yet"
-            serverMeta.text = "Tap Edit to paste the Rakhsh entry config."
+            serverMeta.text = "Tap Edit to paste the entry config."
             return
         }
         val tunnel = Regex("""(?m)^\s*tunnel_connect\s*=\s*["']([^"']+)["']""")
@@ -390,7 +390,7 @@ class MainActivity : Activity() {
             .find(text)?.groupValues?.get(1)
         val meta = listOfNotNull(role, carrier).joinToString(" · ")
         serverName.text = address
-        serverMeta.text = meta.ifEmpty { "Rakhsh entry" }
+        serverMeta.text = meta.ifEmpty { "Mosi tunnel" }
     }
 
     private fun card(): LinearLayout = LinearLayout(this).apply {
@@ -580,8 +580,8 @@ class MainActivity : Activity() {
     }
 
     private fun startVpnService() {
-        val intent = Intent(this, RakhshVpnService::class.java)
-            .putExtra(RakhshVpnService.EXTRA_CONFIG, configFile.absolutePath)
+        val intent = Intent(this, MosiVpnService::class.java)
+            .putExtra(MosiVpnService.EXTRA_CONFIG, configFile.absolutePath)
         startForegroundService(intent)
     }
 
@@ -589,8 +589,8 @@ class MainActivity : Activity() {
         VpnState.set("Disconnecting…")
         VpnState.markBusy(true)
         startService(
-            Intent(this, RakhshVpnService::class.java)
-                .setAction(RakhshVpnService.ACTION_STOP)
+            Intent(this, MosiVpnService::class.java)
+                .setAction(MosiVpnService.ACTION_STOP)
         )
     }
 
@@ -645,7 +645,7 @@ class MainActivity : Activity() {
 
     private fun pickApps(mode: String, current: Settings) {
         toast("Loading apps…")
-        thread(name = "rakhsh-app-list") {
+        thread(name = "mosi-app-list") {
             val apps = loadLaunchableApps()
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread

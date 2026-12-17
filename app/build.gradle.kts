@@ -3,17 +3,26 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+// Release signing key. CI decodes the RELEASE_KEYSTORE_BASE64 secret into a temporary
+// file and passes these environment variables; the key itself is never committed.
+// The same key signs the Svpn releases, so both apps share one signer identity.
+val releaseStorePath = System.getenv("MOSI_KEYSTORE").orEmpty()
+val releaseStorePassword: String? = System.getenv("MOSI_KEYSTORE_PASSWORD")
+val releaseKeyAlias = System.getenv("MOSI_KEY_ALIAS") ?: "svpn"
+val releaseKeyPassword: String? = System.getenv("MOSI_KEY_PASSWORD") ?: releaseStorePassword
+val hasReleaseKey = releaseStorePath.isNotEmpty()
+
 android {
-    namespace = "com.rakhsh.vpn"
+    namespace = "com.mosi.vpn"
     compileSdk = 34
     ndkVersion = "27.0.12077973"
 
     defaultConfig {
-        applicationId = "com.rakhsh.vpn"
+        applicationId = "com.mosi.vpn"
         minSdk = 26
         targetSdk = 34
-        versionCode = 3
-        versionName = "0.2.1"
+        versionCode = 4
+        versionName = "0.3.0"
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
         }
@@ -26,23 +35,23 @@ android {
     }
 
     signingConfigs {
-        // Stable debug key, committed on purpose so successive CI builds can
-        // update each other. Never use this key for a production release.
-        create("stableDebug") {
-            storeFile = rootProject.file("keystore/rakhsh-debug.p12")
-            storeType = "PKCS12"
-            storePassword = "android"
-            keyAlias = "rakhsh"
-            keyPassword = "android"
+        if (hasReleaseKey) {
+            create("releaseKey") {
+                storeFile = file(releaseStorePath)
+                storeType = "PKCS12"
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
         }
     }
 
     buildTypes {
-        debug {
-            signingConfig = signingConfigs.getByName("stableDebug")
-        }
         release {
             isMinifyEnabled = false
+            if (hasReleaseKey) {
+                signingConfig = signingConfigs.getByName("releaseKey")
+            }
         }
     }
 

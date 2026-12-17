@@ -1,12 +1,14 @@
-# Rakhsh VPN (Android)
+# Mosi VPN (Android)
 
-An Android client for [Rakhsh](https://github.com/CluvexStudio/rakhsh) — the phone is the
-**entry** node and connects to your **exit** server over Rakhsh's tunnel (shabdiz / carriers).
+Mosi VPN is an Android client for the [Rakhsh](https://github.com/CluvexStudio/rakhsh) tunnel
+engine — the phone is the **entry** node and connects to your **exit** server over Rakhsh's
+tunnel (shabdiz / carriers). The UI, package (`com.mosi.vpn`) and release artifacts are
+branded **Mosi VPN**; the embedded engine libraries keep their original Rakhsh names.
 
 ```
 apps ──► VpnService.tun fd ──► hev-socks5-tunnel (tun2socks / lwip)
-     ──► SOCKS5 127.0.0.1:1080 (rakhsh mixed inbound, in-process via JNI)
-     ──► rakhsh entry (lanes, shabdiz, Noise/AES) ──► exit server ──► internet
+     ──► SOCKS5 127.0.0.1:1080 (mixed inbound, in-process via JNI)
+     ──► embedded entry (lanes, shabdiz, Noise/AES) ──► exit server ──► internet
 ```
 
 ## Features
@@ -32,7 +34,7 @@ apps ──► VpnService.tun fd ──► hev-socks5-tunnel (tun2socks / lwip)
 
 | Path | What |
 |---|---|
-| `app/` | Kotlin Android app (`MainActivity`, `RakhshVpnService`, `Prefs`, JNI bridges) |
+| `app/` | Kotlin Android app (`MainActivity`, `MosiVpnService`, `Prefs`, JNI bridges) |
 | `app/src/main/cpp/hev-socks5-tunnel/` | vendored [hev-socks5-tunnel](https://github.com/heiher/hev-socks5-tunnel) (MIT) + its lwip/yaml submodules |
 | `rust/rakhsh/` | vendored Rakhsh source, with one small patch: `cli::run_config_path()` added to `src/cli.rs` so the entry can run embedded (no clap/argv) |
 | `rust/shabdiz/` | vendored shabdiz (dependency of rakhsh) |
@@ -113,44 +115,43 @@ All settings are saved when you press **Connect** and apply on the next connecti
 
 ## Build in GitHub (automatic)
 
-1. Create an empty repo named `rakhsh-android` on GitHub.
+1. Create an empty repo on GitHub.
 2. Push this directory to it:
 
 ```bash
 cd rakhsh-android
 git init -b main
 git add -A
-git commit -m "Rakhsh VPN Android"
-gh repo create rakhsh-android --public --source=. --push
+git commit -m "Mosi VPN Android"
+gh repo create <repo-name> --public --source=. --push
 ```
 
-3. Pushing to `main` builds the APK and stores it as a workflow artifact
-   (Actions → *Build APK* → `rakhsh-vpn-apk`).
+3. Pushing to `main` builds the signed APK and stores it as a workflow artifact
+   (Actions → *Build Mosi VPN APK* → `mosi-vpn-apk`).
 4. To also create a GitHub **Release** with the APK attached:
 
 ```bash
-git tag v0.2.1
-git push origin v0.2.1
+git tag v0.3.0
+git push origin v0.3.0
 ```
 
 The workflow uses the repo's own `GITHUB_TOKEN` (`permissions: contents: write`) — no personal
 token or account login is needed anywhere.
 
+The APK is signed with the same release key as the Svpn releases. The keystore never lives in
+the repo: CI restores it from the repository secrets `RELEASE_KEYSTORE_BASE64`,
+`RELEASE_KEY_ALIAS`, `RELEASE_STORE_PASSWORD` and `RELEASE_KEY_PASSWORD` into a temporary file.
+
 ## Install on the phone
 
-Download `rakhsh-vpn-<tag>.apk` from the Release (or the Actions artifact), sideload it, allow
-"install unknown apps", open **Rakhsh VPN**, paste/import the entry config, press **Connect** and
+Download `mosi-vpn-<tag>.apk` from the Release (or the Actions artifact), sideload it, allow
+"install unknown apps", open **Mosi VPN**, paste/import the entry config, press **Connect** and
 accept the Android VPN permission dialog. Allow notifications if asked, otherwise the ongoing
 VPN notification is hidden on Android 13+.
 
-The APK is built with the debug key in `keystore/rakhsh-debug.p12` (password `android`, alias
-`rakhsh`). The key is committed on purpose so every CI build has the **same signature** and
-`v0.2.0`+ can be installed over the previous release without uninstalling. It is a debug key:
-replace it with your own release keystore before distributing the app to anyone else, since
-anyone with this file can sign an "update" for the same package.
-
-If you installed `v0.1.0`, uninstall it once — that build used a throwaway key generated on the
-CI runner and cannot be updated in place. From `v0.2.0` onward updates install over the top.
+The package id is `com.mosi.vpn`. Because the package and signer changed from the older Rakhsh
+VPN builds, uninstall any previous Rakhsh VPN app once before installing Mosi VPN. From
+Mosi VPN `v0.3.0` onward updates install over the top with the same Svpn signer.
 
 ## Troubleshooting
 
@@ -161,7 +162,7 @@ CI runner and cannot be updated in place. From `v0.2.0` onward updates install o
   in `journalctl -u rakhsh -n 100 --no-pager`.
 - **Per-app list is empty**: only apps with a launcher icon are listed (Android package
   visibility). System services without a launcher are intentionally not shown.
-- If the app shows `Error: rakhsh did not open 127.0.0.1:1080`, the pasted config is missing
+- If the app shows `Error: Tunnel did not open 127.0.0.1:1080`, the pasted config is missing
   the `[[inbound]]` block above or uses another port.
 
 ## Limitations
@@ -169,6 +170,6 @@ CI runner and cannot be updated in place. From `v0.2.0` onward updates install o
 - One tunnel/config at a time; no subscription links/QR, no multiple profiles.
 - IPv6 depends entirely on the exit server; disabled by default.
 - Bypass-local-network needs Android 13+ (VpnService route exclusion).
-- Debug-signed APK; the GitHub Release is created only for `v*` tags.
+- Release-signed with the shared Svpn key; the GitHub Release is created only for `v*` tags.
 - `hev-socks5-tunnel` owns the tun fd's I/O; the service owns the fd itself and closes it after
   stopping hev (hev does not close caller-provided fds).

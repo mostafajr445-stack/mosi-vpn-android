@@ -1,4 +1,4 @@
-package com.rakhsh.vpn
+package com.mosi.vpn
 
 /** Tiny shared state the activity polls for the status line. */
 object VpnState {

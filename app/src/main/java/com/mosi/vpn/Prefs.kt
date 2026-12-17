@@ -1,4 +1,4 @@
-package com.rakhsh.vpn
+package com.mosi.vpn
 
 import android.content.Context
 
@@ -24,7 +24,7 @@ data class Settings(
 }
 
 object Prefs {
-    private const val FILE = "rakhsh_settings"
+    private const val FILE = "mosi_settings"
     private const val KEY_DNS = "dns"
     private const val KEY_MTU = "mtu"
     private const val KEY_IPV6 = "ipv6"

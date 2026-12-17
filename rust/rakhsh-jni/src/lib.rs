@@ -13,7 +13,7 @@ static RUNTIME: Mutex<Option<tokio::runtime::Runtime>> = Mutex::new(None);
 /// The entry runs on a background thread of the runtime; the SOCKS/HTTP
 /// inbound becomes reachable once it is up (the app probes 127.0.0.1:1080).
 #[no_mangle]
-pub extern "system" fn Java_com_rakhsh_vpn_NativeBridge_nativeStart(
+pub extern "system" fn Java_com_mosi_vpn_NativeBridge_nativeStart(
     mut env: JNIEnv,
     _class: JClass,
     config_path: JString,
@@ -54,7 +54,7 @@ pub extern "system" fn Java_com_rakhsh_vpn_NativeBridge_nativeStart(
 
 /// Stop the embedded entry by shutting its runtime down.
 #[no_mangle]
-pub extern "system" fn Java_com_rakhsh_vpn_NativeBridge_nativeStop(
+pub extern "system" fn Java_com_mosi_vpn_NativeBridge_nativeStop(
     _env: JNIEnv,
     _class: JClass,
 ) -> jint {
