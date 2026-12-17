@@ -36,13 +36,28 @@ apps ──► VpnService.tun fd ──► hev-socks5-tunnel (tun2socks / lwip)
 |---|---|
 | `app/` | Kotlin Android app (`MainActivity`, `MosiVpnService`, `Prefs`, JNI bridges) |
 | `app/src/main/cpp/hev-socks5-tunnel/` | vendored [hev-socks5-tunnel](https://github.com/heiher/hev-socks5-tunnel) (MIT) + its lwip/yaml submodules |
-| `rust/rakhsh/` | vendored Rakhsh source, with one small patch: `cli::run_config_path()` added to `src/cli.rs` so the entry can run embedded (no clap/argv) |
+| `rust/rakhsh/` | vendored Rakhsh source, with one small documented patch: `cli::run_config_path()` added to `src/cli.rs` so the entry can run embedded (no clap/argv) |
 | `rust/shabdiz/` | vendored shabdiz (dependency of rakhsh) |
 | `rust/rakhsh-jni/` | tiny `cdylib` exposing `NativeBridge.nativeStart(path)` / `nativeStop()` |
 | `.github/workflows/release.yml` | builds the Rust `.so`s with cargo-ndk, the C library with ndk-build, the APK with Gradle, and publishes it to **Releases** on `v*` tags |
 
-All original Rakhsh/shabdiz code is AGPL-3.0-only; this repo is therefore AGPL-3.0-only too
-(see `LICENSE`).
+## License and usage terms
+
+Upstream [Rakhsh](https://github.com/CluvexStudio/rakhsh) and
+[shabdiz](https://github.com/CluvexStudio/shabdiz) are published by CluvexStudio under
+**AGPL-3.0-only**; their repositories state no additional usage restrictions beyond that
+license. Mosi VPN embeds and modifies Rakhsh, so this repository is likewise
+**AGPL-3.0-only** — see [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md) for attribution,
+modification notices and third-party licenses.
+
+- You may use, modify and redistribute Mosi VPN under the AGPL-3.0-only terms.
+- If you distribute an APK or run a modified version for others, AGPL-3.0-only requires you
+  to offer the complete corresponding source, keep copyright and license notices, and mark
+  modified files. The complete source is this repository (GitHub also attaches source
+  archives to every release); upstream source is at the CluvexStudio repositories linked
+  above.
+- Mosi VPN is an independent Android client, not an official CluvexStudio release.
+- The software is provided “as is”, without warranty of any kind; see `LICENSE`.
 
 ## Server side
 
@@ -119,7 +134,7 @@ All settings are saved when you press **Connect** and apply on the next connecti
 2. Push this directory to it:
 
 ```bash
-cd rakhsh-android
+cd mosi-vpn-android
 git init -b main
 git add -A
 git commit -m "Mosi VPN Android"

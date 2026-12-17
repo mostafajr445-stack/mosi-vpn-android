@@ -1,3 +1,6 @@
+// Modified by Mosi VPN on 2026-12-16: added `run_config_path()` near the end
+// of this file so the Android client can start the embedded entry from a
+// config file without parsing CLI arguments.
 use crate::{
     config, deploy, dgram, doctor, engine, entry, exit, fleet, l3, limits, links, noise, openvpn,
     raw, resume, status, xui,
