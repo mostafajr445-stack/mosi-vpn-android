@@ -188,3 +188,10 @@ Mosi VPN `v0.3.0` onward updates install over the top with the same Svpn signer.
 - Release-signed with the shared Svpn key; the GitHub Release is created only for `v*` tags.
 - `hev-socks5-tunnel` owns the tun fd's I/O; the service owns the fd itself and closes it after
   stopping hev (hev does not close caller-provided fds).
+
+## Contributors
+
+- [mostafajr445-stack](https://github.com/mostafajr445-stack) — creator and maintainer
+- **DeepSeek V4.1 Flash** — AI coding assistant (OpenCode), Android client, build/release
+  automation and documentation
+
