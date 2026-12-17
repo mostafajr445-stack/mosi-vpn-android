@@ -35,6 +35,7 @@ apps ──► VpnService.tun fd ──► hev-socks5-tunnel (tun2socks / lwip)
 | Path | What |
 |---|---|
 | `app/` | Kotlin Android app (`MainActivity`, `MosiVpnService`, `Prefs`, JNI bridges) |
+| `SERVER.fa.md` | Persian step-by-step guide for setting up the exit server and generating the entry config |
 | `app/src/main/cpp/hev-socks5-tunnel/` | vendored [hev-socks5-tunnel](https://github.com/heiher/hev-socks5-tunnel) (MIT) + its lwip/yaml submodules |
 | `rust/rakhsh/` | vendored Rakhsh source, with one small documented patch: `cli::run_config_path()` added to `src/cli.rs` so the entry can run embedded (no clap/argv) |
 | `rust/shabdiz/` | vendored shabdiz (dependency of rakhsh) |
@@ -61,9 +62,32 @@ modification notices and third-party licenses.
 
 ## Server side
 
-The exit is a normal Rakhsh exit (install script, systemd, open `wss` port). `rakhsh init`
-prints both halves; keep the entry half private. The app needs an **entry** config with a
-mixed inbound on loopback port 1080. Rakhsh 0.2.0 format, with placeholders:
+Mosi VPN is the **entry** node and a VPS abroad is the **exit**; the phone dials the server.
+The exit must be generated in **direct** mode (`--direct`) and the entry config must have the
+mixed inbound on `127.0.0.1:1080`. The exit is a normal Rakhsh exit (install script, systemd,
+open `wss` port); `rakhsh init` prints both halves — keep the entry half private.
+
+**Full step-by-step guide (Persian): [SERVER.fa.md](SERVER.fa.md)** — installing Rakhsh,
+generating the pair, firewall/systemd, moving `entry.toml` to the phone and troubleshooting.
+
+Quick version on the exit server (replace `<exit-ip>` and `<port>`, then open that TCP port in
+the firewall):
+
+```bash
+rakhsh init --tunnel-addr <exit-ip>:<port> --carrier wss --sni www.cloudflare.com \
+  --direct --proxy 127.0.0.1:1080 --lanes 4 --resume > /root/rakhsh-init.txt
+mkdir -p /etc/rakhsh
+awk '/^########## exit/{s=1;next} s' /root/rakhsh-init.txt > /etc/rakhsh/exit.toml
+awk '/^########## entry/{s=1;next} /^########## exit/{s=0} s' /root/rakhsh-init.txt > /root/mosi-entry.toml
+chmod 600 /etc/rakhsh/exit.toml /root/mosi-entry.toml
+rakhsh check -c /etc/rakhsh/exit.toml
+rakhsh install -c /etc/rakhsh/exit.toml --name rakhsh
+```
+
+Paste/import `/root/mosi-entry.toml` into the app, then remove it from the server with
+`shred -u /root/mosi-entry.toml /root/rakhsh-init.txt`.
+
+The generated entry config is a Rakhsh 0.2.0 config with this shape (placeholders):
 
 ```toml
 role = "entry"
