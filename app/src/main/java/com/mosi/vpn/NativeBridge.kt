@@ -1,6 +1,6 @@
-package com.rakhsh.vpn
+package com.mosi.vpn
 
-/** JNI bridge to the embedded rakhsh entry (librakhsh_jni.so). */
+/** JNI bridge to the embedded tunnel entry (librakhsh_jni.so). */
 object NativeBridge {
     init {
         System.loadLibrary("rakhsh_jni")

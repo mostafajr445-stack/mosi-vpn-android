@@ -8,3 +8,9 @@ rust/target/
 rust/*/target/
 app/src/main/jniLibs/
 app/.cxx/
+# Signing material stays in GitHub Actions secrets, never in the repo.
+*.jks
+*.keystore
+*.p12
+keystore/
+

@@ -1,4 +1,4 @@
-package com.rakhsh.vpn
+package com.mosi.vpn
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -22,10 +22,10 @@ import kotlin.concurrent.thread
  * System-wide VPN:
  *
  *   apps -> VpnService tun fd -> hev-socks5-tunnel (lwip tun2socks)
- *        -> SOCKS5 127.0.0.1:1080 (rakhsh mixed inbound)
- *        -> rakhsh entry -> tunnel (shabdiz / carriers) -> exit server
+ *        -> SOCKS5 127.0.0.1:1080 (embedded entry mixed inbound)
+ *        -> embedded entry -> tunnel (shabdiz / carriers) -> exit server
  */
-class RakhshVpnService : VpnService() {
+class MosiVpnService : VpnService() {
 
     private var tun: ParcelFileDescriptor? = null
 
@@ -77,8 +77,8 @@ class RakhshVpnService : VpnService() {
             VpnState.markBusy(true)
             VpnState.markConnected(false)
             VpnState.setPing(null)
-            VpnState.set("Starting rakhsh entry…")
-            thread(name = "rakhsh-vpn-start") { startVpn(configPath) }
+            VpnState.set("Starting tunnel…")
+            thread(name = "mosi-vpn-start") { startVpn(configPath) }
         }
         return START_STICKY
     }
@@ -92,7 +92,7 @@ class RakhshVpnService : VpnService() {
 
             val rc = NativeBridge.nativeStart(configPath)
             if (rc != 0) {
-                throw IllegalStateException("rakhsh entry failed to start (code $rc)")
+                throw IllegalStateException("Tunnel failed to start (code $rc)")
             }
             nativeStarted = true
             if (!running) return
@@ -100,14 +100,14 @@ class RakhshVpnService : VpnService() {
             VpnState.set("Waiting for local proxy…")
             if (!waitForSocks(SOCKS_WAIT_MS)) {
                 throw IllegalStateException(
-                    "rakhsh did not open 127.0.0.1:1080; check the [[inbound]] section of the config"
+                    "Tunnel did not open 127.0.0.1:1080; check the [[inbound]] section of the config"
                 )
             }
             if (!running) return
 
             VpnState.set("Opening VPN interface…")
             val builder = Builder()
-                .setSession("Rakhsh VPN")
+                .setSession("Mosi VPN")
                 .setMtu(settings.mtu)
                 .addAddress("198.18.0.1", 32)
                 .addRoute("0.0.0.0", 0)
@@ -288,7 +288,7 @@ class RakhshVpnService : VpnService() {
 
     private fun startPingLoop() {
         pingStop = false
-        pingThread = thread(name = "rakhsh-ping") {
+        pingThread = thread(name = "mosi-ping") {
             while (!pingStop) {
                 val ms = measurePing()
                 if (pingStop) break
@@ -370,7 +370,7 @@ class RakhshVpnService : VpnService() {
                 val http = (
                     "HEAD / HTTP/1.1\r\n" +
                         "Host: $host\r\n" +
-                        "User-Agent: RakhshPing\r\n" +
+                        "User-Agent: MosiPing\r\n" +
                         "Connection: close\r\n\r\n"
                     ).toByteArray(Charsets.US_ASCII)
                 val started = System.nanoTime()
@@ -454,19 +454,19 @@ class RakhshVpnService : VpnService() {
         val stop = PendingIntent.getService(
             this,
             1,
-            Intent(this, RakhshVpnService::class.java).setAction(ACTION_STOP),
+            Intent(this, MosiVpnService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         return Notification.Builder(this, CHANNEL_ID)
-            .setContentTitle("Rakhsh VPN")
+            .setContentTitle("Mosi VPN")
             .setContentText(text)
-            .setSmallIcon(R.drawable.ic_stat_rakhsh)
+            .setSmallIcon(R.drawable.ic_stat_mosi)
             .setContentIntent(open)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setCategory(Notification.CATEGORY_SERVICE)
             .addAction(
-                Notification.Action.Builder(R.drawable.ic_stat_rakhsh, "Disconnect", stop).build()
+                Notification.Action.Builder(R.drawable.ic_stat_mosi, "Disconnect", stop).build()
             )
             .build()
     }
@@ -476,9 +476,9 @@ class RakhshVpnService : VpnService() {
     }
 
     companion object {
-        const val ACTION_STOP = "com.rakhsh.vpn.STOP"
+        const val ACTION_STOP = "com.mosi.vpn.STOP"
         const val EXTRA_CONFIG = "config"
-        private const val CHANNEL_ID = "rakhsh_vpn"
+        private const val CHANNEL_ID = "mosi_vpn"
         private const val NOTIF_ID = 1
         private const val SOCKS_PORT = 1080
         private const val SOCKS_WAIT_MS = 15_000L
